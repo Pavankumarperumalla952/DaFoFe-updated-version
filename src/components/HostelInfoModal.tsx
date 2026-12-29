@@ -1,17 +1,15 @@
 import React from 'react';
-import { X, Clock, RefreshCw, FileSpreadsheet, ShieldAlert } from 'lucide-react';
+import { X, Clock, FileSpreadsheet, ShieldAlert } from 'lucide-react';
 import { MEAL_META, MENU, DAY_ORDER, MEAL_ORDER } from '../data/menuData';
 
 interface HostelInfoModalProps {
   isOpen: boolean;
   onClose: () => void;
-  onResetData: () => void;
 }
 
 export const HostelInfoModal: React.FC<HostelInfoModalProps> = ({
   isOpen,
-  onClose,
-  onResetData
+  onClose
 }) => {
   if (!isOpen) return null;
 
@@ -123,16 +121,7 @@ export const HostelInfoModal: React.FC<HostelInfoModalProps> = ({
         </div>
 
         {/* Actions */}
-        <div className="pt-3 border-t-2 border-[#1E2B22]/10 flex items-center justify-between">
-          <button
-            type="button"
-            onClick={onResetData}
-            className="inline-flex items-center gap-1.5 font-mono-plex text-xs font-bold text-[#7E2F32] hover:underline cursor-pointer"
-          >
-            <RefreshCw className="w-3.5 h-3.5" />
-            <span>Reset Demo Feedback Data</span>
-          </button>
-
+        <div className="pt-3 border-t-2 border-[#1E2B22]/10 flex items-center justify-end">
           <button
             type="button"
             onClick={onClose}

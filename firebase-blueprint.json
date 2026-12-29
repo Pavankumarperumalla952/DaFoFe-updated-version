@@ -1,23 +1,30 @@
 {
   "entities": {
     "FeedbackEntry": {
-      "collection": "feedbacks",
-      "fields": {
+      "title": "FeedbackEntry",
+      "description": "A hostel mess or canteen food review stored in the existing feedbacks collection.",
+      "type": "object",
+      "properties": {
         "id": {
           "type": "string",
-          "description": "Unique identifier for the feedback entry"
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Unique identifier for the feedback entry (deterministic per date/meal/student for mess reviews)"
         },
         "category": {
           "type": "string",
+          "enum": ["mess", "canteen"],
           "description": "Category mode: mess or canteen"
         },
         "day": {
           "type": "string",
-          "description": "Day of the week (monday, tuesday, etc.)"
+          "enum": ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday", null],
+          "description": "Day of the week for mess reviews, or null for canteen"
         },
         "meal": {
           "type": "string",
-          "description": "Meal slot (tiffin, lunch, snacks, dinner)"
+          "enum": ["tiffin", "lunch", "snacks", "dinner", null],
+          "description": "Meal slot for mess reviews, or null for canteen"
         },
         "rating": {
           "type": "number",
@@ -25,54 +32,46 @@
         },
         "reasons": {
           "type": "array",
-          "description": "List of quality tags"
+          "description": "Bounded list (max 12) of quality flag tags"
         },
         "comment": {
           "type": "string",
-          "description": "Optional student comment"
-        },
-        "timestamp": {
-          "type": "string",
-          "description": "ISO timestamp of submission"
+          "maxLength": 300,
+          "description": "Optional student review message"
         },
         "date": {
           "type": "string",
+          "maxLength": 10,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
           "description": "YYYY-MM-DD date string"
+        },
+        "ts": {
+          "type": "number",
+          "description": "Unix epoch millisecond timestamp of submission"
+        },
+        "timestamp": {
+          "type": "string",
+          "maxLength": 40,
+          "description": "ISO timestamp string of submission"
         },
         "upvotes": {
           "type": "number",
-          "description": "Upvotes count"
+          "description": "Number of student agree upvotes"
         },
         "authorId": {
           "type": "string",
-          "description": "Anonymous student identifier token"
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Anonymous persistent student identifier token"
         }
-      }
-    },
-    "AdminUser": {
-      "collection": "admins",
-      "fields": {
-        "uid": {
-          "type": "string",
-          "description": "Admin UID from Firebase Authentication"
-        },
-        "email": {
-          "type": "string",
-          "description": "Authorized Admin Email"
-        },
-        "role": {
-          "type": "string",
-          "description": "Role (admin or super_admin)"
-        },
-        "addedAt": {
-          "type": "string",
-          "description": "ISO timestamp of authorization"
-        },
-        "addedBy": {
-          "type": "string",
-          "description": "Email or UID of admin who authorized this user"
-        }
-      }
+      },
+      "required": ["id", "category", "rating", "reasons", "comment", "date", "ts", "upvotes", "authorId"]
+    }
+  },
+  "firestore": {
+    "/feedbacks/{feedbackId}": {
+      "schema": { "$ref": "#/entities/FeedbackEntry" },
+      "description": "Existing single source-of-truth reviews collection for the customer website."
     }
   }
 }

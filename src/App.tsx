@@ -5,7 +5,6 @@ import {
   getTodayKey,
   INITIAL_ENTRIES,
   getDateString,
-  getMealFullTitle,
   MEAL_ORDER
 } from './data/menuData';
 import { Header } from './components/Header';
@@ -13,7 +12,7 @@ import { CategoryToggle } from './components/CategoryToggle';
 import { DaySelector } from './components/DaySelector';
 import { MealReviewTracker } from './components/MealReviewTracker';
 import { ItemCard } from './components/ItemCard';
-import { FeedbackTicket } from './components/FeedbackTicket';
+import { FeedbackTicket, SubmitResult } from './components/FeedbackTicket';
 import { FeedbackFeed } from './components/FeedbackFeed';
 import { TrendSection } from './components/TrendSection';
 import { HostelInfoModal } from './components/HostelInfoModal';
@@ -22,42 +21,44 @@ import {
   subscribeToFeedbacks,
   addFeedbackToFirestore,
   incrementFeedbackUpvote,
-  resetRatingSystemToDay1,
-  getPersistentStudentId,
-  getLocalReviewedMeals,
-  saveLocalReviewedMeal
+  getPersistentStudentId
 } from './firebase';
+
+function parseFirestoreErrorMessage(err: unknown, fallback: string): string {
+  const raw = err instanceof Error ? err.message : String(err);
+  try {
+    const parsed = JSON.parse(raw);
+    if (parsed && typeof parsed.error === 'string') {
+      return parsed.error;
+    }
+  } catch {
+    // Plain error string
+  }
+  return raw || fallback;
+}
 
 export default function App() {
   const [mode, setMode] = useState<CategoryMode>('mess');
   const [selectedDay, setSelectedDay] = useState<DayKey>(getTodayKey());
   const [selectedMeal, setSelectedMeal] = useState<MealType>(getCurrentMealTime());
-  const [allEntries, setAllEntries] = useState<FeedbackEntry[]>(INITIAL_ENTRIES);
+
+  // Live reviews from Firestore
+  const [entries, setEntries] = useState<FeedbackEntry[]>(INITIAL_ENTRIES);
+  const [feedLoading, setFeedLoading] = useState<boolean>(true);
+  const [feedError, setFeedError] = useState<string | null>(null);
 
   // 24-Hour Daily Cycle State
   const [currentDateStr, setCurrentDateStr] = useState<string>(() => getDateString(0));
   const [timeUntilDailyRefresh, setTimeUntilDailyRefresh] = useState<string>('');
 
-  // Track each meal reviewed by this person (Morning Tiffin, Afternoon Lunch, Evening Snacks, Night Dinner)
-  const [userMealReviews, setUserMealReviews] = useState<Record<string, Partial<Record<MealType, UserMealReview>>>>(
-    () => getLocalReviewedMeals()
-  );
+  // Track user's submitted reviews for the day (synced from live Firestore feed)
+  const [userMealReviews, setUserMealReviews] = useState<
+    Record<string, Partial<Record<MealType, UserMealReview>>>
+  >({});
 
   const [isInfoOpen, setIsInfoOpen] = useState(false);
 
-  // Multi-tab synchronization for reviewed meals
-  useEffect(() => {
-    const handleStorageChange = (e: StorageEvent) => {
-      if (e.key === 'dafofe_user_reviewed_meals_v1') {
-        setUserMealReviews(getLocalReviewedMeals());
-      }
-    };
-    window.addEventListener('storage', handleStorageChange);
-    return () => window.removeEventListener('storage', handleStorageChange);
-  }, []);
-
   // 24-Hour Timer & Automatic Daily Refresh
-  // When a new day starts (00:00:00 midnight), the date string shifts, automatically resetting the student panel
   useEffect(() => {
     const checkAndRefresh = () => {
       const today = getDateString(0);
@@ -66,7 +67,6 @@ export default function App() {
         setSelectedDay(getTodayKey());
       }
 
-      // Calculate countdown to midnight (next 24h refresh)
       const now = new Date();
       const midnight = new Date(now);
       midnight.setHours(24, 0, 0, 0);
@@ -82,38 +82,45 @@ export default function App() {
     return () => clearInterval(interval);
   }, [currentDateStr]);
 
-  // Subscribe to real-time updates from Firestore (Cumulative master collection)
+  // Subscribe to real-time reviews from Firestore
   useEffect(() => {
+    setFeedLoading(true);
+    setFeedError(null);
+
     const unsubscribe = subscribeToFeedbacks(
-      (entries) => {
-        setAllEntries(entries || []);
+      (liveEntries) => {
+        setEntries(liveEntries);
+        setFeedLoading(false);
+        setFeedError(null);
       },
       (err) => {
-        console.warn('Realtime student feed sync notice:', err);
+        setFeedError(parseFirestoreErrorMessage(err, 'Unable to load reviews from Firestore.'));
+        setFeedLoading(false);
       }
     );
 
     return () => unsubscribe();
   }, []);
 
-  // Filter for Student View: only ratings from the active 24-hour day
-  const dailyStudentEntries = useMemo(() => {
-    return allEntries.filter((e) => e.date === currentDateStr);
-  }, [allEntries, currentDateStr]);
+  // Filter entries for today's active 24-hour day
+  const dailyEntries = useMemo(() => {
+    return entries.filter((e) => e.date === currentDateStr);
+  }, [entries, currentDateStr]);
 
-  // Synchronize student's own logged reviews for the day from the live Firestore feed
+  // Synchronize student's own reviews from live Firestore feed
   useEffect(() => {
     const currentStudentId = getPersistentStudentId();
-    const fromEntries: Partial<Record<MealType, UserMealReview>> = {};
+    const safeSuffix = currentStudentId.replace(/[^a-zA-Z0-9_-]/g, '_');
+    const synced: Partial<Record<MealType, UserMealReview>> = {};
 
-    allEntries.forEach((entry) => {
+    entries.forEach((entry) => {
       if (
         entry.category === 'mess' &&
         entry.meal &&
         entry.date === currentDateStr &&
-        (entry.authorId === currentStudentId || entry.id.endsWith(currentStudentId.replace(/[^a-zA-Z0-9_-]/g, '_')))
+        (entry.authorId === currentStudentId || entry.id.endsWith(safeSuffix))
       ) {
-        fromEntries[entry.meal] = {
+        synced[entry.meal] = {
           meal: entry.meal,
           date: entry.date,
           rating: entry.rating,
@@ -125,29 +132,26 @@ export default function App() {
       }
     });
 
-    if (Object.keys(fromEntries).length > 0) {
+    if (Object.keys(synced).length > 0) {
       setUserMealReviews((prev) => ({
         ...prev,
         [currentDateStr]: {
           ...(prev[currentDateStr] || {}),
-          ...fromEntries
+          ...synced
         }
       }));
     }
-  }, [allEntries, currentDateStr]);
+  }, [entries, currentDateStr]);
 
-  // Current student reviews for today
   const todayReviews = useMemo(() => {
     return userMealReviews[currentDateStr] || {};
   }, [userMealReviews, currentDateStr]);
 
-  // Check if currently selected meal already has a review recorded for today
   const existingReviewForSelectedMeal = useMemo(() => {
     if (mode !== 'mess') return null;
     return todayReviews[selectedMeal] || null;
   }, [mode, todayReviews, selectedMeal]);
 
-  // Find next pending unreviewed meal to guide user
   const nextPendingMeal = useMemo<MealType | null>(() => {
     for (const m of MEAL_ORDER) {
       if (!todayReviews[m]) {
@@ -165,84 +169,93 @@ export default function App() {
 
   const handleNewEntry = async (
     entryData: Omit<FeedbackEntry, 'id' | 'ts' | 'date'>
-  ): Promise<boolean> => {
-    // Enforce single review per meal per person rule
-    if (entryData.category === 'mess' && entryData.meal) {
-      if (todayReviews[entryData.meal]) {
-        console.warn(`Single review policy: ${entryData.meal} already reviewed today`);
-        return false;
-      }
+  ): Promise<SubmitResult> => {
+    if (entryData.category === 'mess' && entryData.meal && todayReviews[entryData.meal]) {
+      return {
+        success: false,
+        error: 'You have already submitted a review for this meal today.'
+      };
     }
 
     const studentId = getPersistentStudentId();
+    const safeAuthorId = studentId.replace(/[^a-zA-Z0-9_-]/g, '_');
     const dateStr = getDateString(0);
     const docId =
       entryData.category === 'mess' && entryData.meal
-        ? `rev_${dateStr}_${entryData.meal}_${studentId.replace(/[^a-zA-Z0-9_-]/g, '_')}`
+        ? `rev_${dateStr}_${entryData.meal}_${safeAuthorId}`
         : `entry-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
 
-    const newEntry: FeedbackEntry = {
+    const savedDraft: FeedbackEntry = {
       ...entryData,
       day: entryData.category === 'mess' ? getTodayKey() : entryData.day,
       id: docId,
       date: dateStr,
       ts: Date.now(),
       upvotes: 0,
-      authorId: studentId
+      authorId: safeAuthorId
     };
 
-    // Immediately record locally so UI locks without delay
-    if (entryData.category === 'mess' && entryData.meal) {
-      const reviewRecord: UserMealReview = {
-        meal: entryData.meal,
-        date: dateStr,
-        rating: entryData.rating,
-        reasons: entryData.reasons,
-        comment: entryData.comment,
-        ts: newEntry.ts,
-        entryId: docId
-      };
-
-      saveLocalReviewedMeal(reviewRecord);
-      setUserMealReviews((prev) => ({
-        ...prev,
-        [dateStr]: {
-          ...(prev[dateStr] || {}),
-          [entryData.meal!]: reviewRecord
-        }
-      }));
-    }
-
-    // Optimistically update local UI immediately
-    setAllEntries((prev) => [newEntry, ...prev.filter((e) => e.id !== newEntry.id)]);
-
     try {
-      await addFeedbackToFirestore(newEntry);
-      return true;
+      const saved = await addFeedbackToFirestore(savedDraft);
+
+      // Lock meal immediately after saving to Firestore
+      if (saved.category === 'mess' && saved.meal) {
+        const reviewRecord: UserMealReview = {
+          meal: saved.meal,
+          date: dateStr,
+          rating: saved.rating,
+          reasons: saved.reasons,
+          comment: saved.comment,
+          ts: saved.ts,
+          entryId: saved.id
+        };
+
+        setUserMealReviews((prev) => ({
+          ...prev,
+          [dateStr]: {
+            ...(prev[dateStr] || {}),
+            [saved.meal!]: reviewRecord
+          }
+        }));
+      }
+
+      return { success: true };
     } catch (err) {
-      console.error('Failed to save feedback to Firestore:', err);
-      return true;
+      const msg = parseFirestoreErrorMessage(err, 'Failed to save your review.');
+      if (
+        entryData.category === 'mess' &&
+        entryData.meal &&
+        (msg.toLowerCase().includes('permission') || msg.toLowerCase().includes('already exists'))
+      ) {
+        return {
+          success: false,
+          error:
+            'Could not submit: you may have already reviewed this meal today, or Firestore permissions denied the request.'
+        };
+      }
+      return {
+        success: false,
+        error: `Submission failed: ${msg}`
+      };
     }
   };
 
-  const handleUpvote = (id: string) => {
-    // Optimistic UI update
-    setAllEntries((prev) =>
+  const handleUpvote = async (id: string) => {
+    setEntries((prev) =>
       prev.map((item) =>
         item.id === id ? { ...item, upvotes: (item.upvotes || 0) + 1 } : item
       )
     );
-    // Firestore persistence
-    incrementFeedbackUpvote(id);
-  };
-
-  const handleResetData = async () => {
-    setAllEntries([]);
-    setIsInfoOpen(false);
     try {
-      await resetRatingSystemToDay1();
+      await incrementFeedbackUpvote(id);
     } catch (err) {
-      console.error('Failed to reset rating system:', err);
+      // Roll back optimistic increment on failure
+      setEntries((prev) =>
+        prev.map((item) =>
+          item.id === id ? { ...item, upvotes: Math.max(0, (item.upvotes || 1) - 1) } : item
+        )
+      );
+      console.error('Upvote failed:', err);
     }
   };
 
@@ -262,7 +275,7 @@ export default function App() {
       {/* Main Dashboard Workspace */}
       <main className="flex-1 max-w-7xl w-full mx-auto p-4 sm:p-6 lg:p-8">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8">
-          {/* Left Column: Category Switcher & Weekly Schedule (lg:col-span-3) */}
+          {/* Left Column: Category Switcher & Weekly Schedule */}
           <div className="lg:col-span-3 space-y-5">
             <div className="space-y-1">
               <span className="font-mono-plex text-[10px] sm:text-xs uppercase font-bold text-[#585B52] tracking-wider">
@@ -277,12 +290,11 @@ export default function App() {
                   selectedDay={selectedDay}
                   todayKey={getTodayKey()}
                   onSelectDay={setSelectedDay}
-                  allEntries={dailyStudentEntries}
+                  allEntries={dailyEntries}
                 />
               </div>
             )}
 
-            {/* Quick helper card in sidebar */}
             <div className="hidden lg:block bg-white border-2 border-[#1E2B22] p-4 rounded-xl shadow-[4px_4px_0px_0px_rgba(30,43,34,1)]">
               <div className="flex items-center gap-1.5 text-xs font-bold text-[#1E2B22] uppercase font-oswald mb-1">
                 <HelpCircle className="w-3.5 h-3.5 text-[#E8A93A]" />
@@ -301,10 +313,9 @@ export default function App() {
             </div>
           </div>
 
-          {/* Center Column: Meal Selector, Menu Items & Feedback Ticket (lg:col-span-5) */}
+          {/* Center Column: Meal Tracker, Menu Items & Feedback Ticket */}
           <div className="lg:col-span-5 space-y-5">
             {mode === 'mess' && (
-              /* 1 Review Per Meal Policy & Progress Tracker */
               <MealReviewTracker
                 reviewedMeals={todayReviews}
                 selectedMeal={selectedMeal}
@@ -312,7 +323,6 @@ export default function App() {
               />
             )}
 
-            {/* Menu Items Card */}
             <div className="bg-white border-2 border-[#1E2B22] p-4 sm:p-5 rounded-2xl shadow-[4px_4px_0px_0px_rgba(30,43,34,1)]">
               <ItemCard
                 mode={mode}
@@ -321,7 +331,6 @@ export default function App() {
               />
             </div>
 
-            {/* Review Verdict Form Ticket */}
             <FeedbackTicket
               mode={mode}
               selectedDay={selectedDay}
@@ -335,19 +344,20 @@ export default function App() {
             />
           </div>
 
-          {/* Right Column: Live Community Pulse & 7-Day Trend (lg:col-span-4) */}
+          {/* Right Column: Live Community Pulse & 7-Day Trend */}
           <div className="lg:col-span-4 space-y-6">
             <FeedbackFeed
               mode={mode}
               selectedDay={selectedDay}
               selectedMeal={selectedMeal}
-              entries={dailyStudentEntries}
+              entries={dailyEntries}
+              allEntries={entries}
+              loading={feedLoading}
+              error={feedError}
               onUpvote={handleUpvote}
             />
 
-            <TrendSection
-              entries={allEntries}
-            />
+            <TrendSection entries={entries} />
           </div>
         </div>
       </main>
@@ -374,14 +384,7 @@ export default function App() {
         </div>
       </footer>
 
-      {/* Hostel Timings & Rules Modal */}
-      <HostelInfoModal
-        isOpen={isInfoOpen}
-        onClose={() => setIsInfoOpen(false)}
-        onResetData={handleResetData}
-      />
+      <HostelInfoModal isOpen={isInfoOpen} onClose={() => setIsInfoOpen(false)} />
     </div>
   );
 }
-
-

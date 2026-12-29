@@ -3,12 +3,19 @@ import { Star, Check, AlertCircle, Send, ShieldCheck, CheckCircle2, ArrowRight, 
 import { CategoryMode, DayKey, FeedbackEntry, MealType, UserMealReview } from '../types';
 import { MEAL_META, MENU, REASONS, getMealFullTitle } from '../data/menuData';
 
+export interface SubmitResult {
+  success: boolean;
+  error?: string;
+}
+
 interface FeedbackTicketProps {
   mode: CategoryMode;
   selectedDay: DayKey;
   todayKey?: DayKey;
   selectedMeal: MealType;
-  onSubmit: (entry: Omit<FeedbackEntry, 'id' | 'ts' | 'date'>) => Promise<boolean>;
+  onSubmit: (
+    entry: Omit<FeedbackEntry, 'id' | 'ts' | 'date'>
+  ) => Promise<SubmitResult>;
   existingReview?: UserMealReview | null;
   onSelectMeal?: (meal: MealType) => void;
   onSelectDay?: (day: DayKey) => void;
@@ -97,7 +104,7 @@ export const FeedbackTicket: React.FC<FeedbackTicketProps> = ({
     setIsSubmitting(true);
 
     try {
-      const success = await onSubmit({
+      const result = await onSubmit({
         category: mode,
         day: mode === 'mess' ? effectiveDay : null,
         meal: mode === 'mess' ? selectedMeal : null,
@@ -106,7 +113,7 @@ export const FeedbackTicket: React.FC<FeedbackTicketProps> = ({
         comment: comment.trim()
       });
 
-      if (success) {
+      if (result.success) {
         setRating(0);
         setHoverRating(0);
         setSelectedReasons(new Set());
@@ -114,12 +121,14 @@ export const FeedbackTicket: React.FC<FeedbackTicketProps> = ({
         setShowDone(true);
         setTimeout(() => {
           setShowDone(false);
-        }, 4000);
+        }, 5000);
       } else {
-        setErrorMessage('Could not submit — please try again.');
+        setErrorMessage(result.error || 'Could not submit your review. Please try again.');
       }
-    } catch {
-      setErrorMessage('Could not submit — please try again.');
+    } catch (err) {
+      setErrorMessage(
+        err instanceof Error ? err.message : 'Could not submit your review. Please try again.'
+      );
     } finally {
       setIsSubmitting(false);
     }
@@ -134,7 +143,7 @@ export const FeedbackTicket: React.FC<FeedbackTicketProps> = ({
         {/* Header */}
         <div className="flex items-center justify-between gap-2 pb-3 mb-5 border-b-2 border-[#1E2B22]/10">
           <div>
-            <span className="font-mono-plex text-[10px] uppercase font-bold tracking-widest text-[#3B5E38] block flex items-center gap-1">
+            <span className="font-mono-plex text-[10px] uppercase font-bold tracking-widest text-[#3B5E38] flex items-center gap-1">
               <CheckCircle2 className="w-3.5 h-3.5 text-[#5C8A56]" />
               <span>Review Recorded for Today</span>
             </span>
@@ -142,8 +151,8 @@ export const FeedbackTicket: React.FC<FeedbackTicketProps> = ({
               {mealFullTitle}
             </span>
           </div>
-          <div className="flex items-center gap-1.5 font-mono-plex text-[10px] text-[#3B5E38] bg-[#E3EEDE] border border-[#5C8A56]/40 px-2.5 py-1 rounded-full font-bold">
-            <Lock className="w-3 h-3 text-[#5C8A56]" />
+          <div className="flex items-center gap-1.5 font-mono-plex text-[10px] px-2.5 py-1 rounded-full font-bold border text-[#3B5E38] bg-[#E3EEDE] border-[#5C8A56]/40">
+            <Lock className="w-3 h-3" />
             <span>Reviewed (1/1)</span>
           </div>
         </div>
@@ -225,7 +234,9 @@ export const FeedbackTicket: React.FC<FeedbackTicketProps> = ({
             <span>
               Submitted at {new Date(existingReview.ts).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
             </span>
-            <span className="text-[#3B5E38] font-bold">1/1 Review Completed</span>
+            <span className="font-bold text-[#3B5E38]">
+              Recorded for today
+            </span>
           </div>
         </div>
 
@@ -428,7 +439,7 @@ export const FeedbackTicket: React.FC<FeedbackTicketProps> = ({
               htmlFor="feedback-comment"
               className="font-mono-plex text-xs uppercase font-bold tracking-wider text-[#585B52]"
             >
-              Remarks & Details (Optional)
+              Remarks & Details
             </label>
             <span className="font-mono-plex text-[11px] text-[#585B52]">
               {comment.length}/300
@@ -459,14 +470,20 @@ export const FeedbackTicket: React.FC<FeedbackTicketProps> = ({
           className="w-full bg-[#1E2B22] hover:bg-[#2B3A2E] text-white py-4 px-4 rounded-xl border-2 border-[#1E2B22] shadow-[4px_4px_0px_0px_rgba(232,169,58,1)] active:translate-x-[2px] active:translate-y-[2px] active:shadow-[2px_2px_0px_0px_rgba(232,169,58,1)] font-oswald font-bold text-sm sm:text-base uppercase tracking-widest transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
         >
           <Send className="w-4 h-4 text-[#E8A93A]" />
-          <span>{isSubmitting ? 'Submitting…' : `Submit ${mealFullTitle} Review (1 Time Only)`}</span>
+          <span>
+            {isSubmitting
+              ? 'Submitting…'
+              : mode === 'mess'
+              ? `Submit ${mealFullTitle} Review (1 Time Only)`
+              : 'Submit Canteen Review'}
+          </span>
         </button>
 
         {/* Done confirmation message */}
         {showDone && (
-          <div className="flex items-center gap-2.5 bg-[#EEF4EC] border-2 border-[#5C8A56] text-[#3B5E38] text-xs sm:text-sm p-3.5 rounded-xl font-mono-plex font-bold">
-            <Check className="w-4 h-4 text-[#5C8A56] flex-shrink-0" />
-            <span>Verdict logged! Anonymous feedback posted to Community Pulse.</span>
+          <div className="flex items-center gap-2.5 bg-[#E3EEDE] border-2 border-[#5C8A56] text-[#1E2B22] text-xs sm:text-sm p-3.5 rounded-xl font-mono-plex font-bold">
+            <Check className="w-4 h-4 text-[#3B5E38] flex-shrink-0" />
+            <span>Review saved! Thanks for sharing your feedback.</span>
           </div>
         )}
       </form>

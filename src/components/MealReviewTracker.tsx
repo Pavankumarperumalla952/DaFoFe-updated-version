@@ -1,7 +1,7 @@
 import React from 'react';
 import { MealType, UserMealReview } from '../types';
 import { MEAL_ORDER, MEAL_META, getMealFullTitle } from '../data/menuData';
-import { Check, ShieldCheck, Clock, AlertCircle } from 'lucide-react';
+import { Check, ShieldCheck } from 'lucide-react';
 
 interface MealReviewTrackerProps {
   reviewedMeals: Partial<Record<MealType, UserMealReview>>;

@@ -14,6 +14,7 @@ export interface FeedbackEntry {
   comment: string;
   date: string; // YYYY-MM-DD
   ts: number;
+  timestamp?: string;
   upvotes?: number;
   authorId?: string;
 }

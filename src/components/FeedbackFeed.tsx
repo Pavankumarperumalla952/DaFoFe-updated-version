@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { ThumbsUp, MessageSquare } from 'lucide-react';
+import React, { useState, useMemo } from 'react';
+import { ThumbsUp, MessageSquare, Loader2, AlertCircle, Star } from 'lucide-react';
 import { CategoryMode, DayKey, FeedbackEntry, MealType } from '../types';
 import { MEAL_META, MENU } from '../data/menuData';
 
@@ -8,6 +8,9 @@ interface FeedbackFeedProps {
   selectedDay: DayKey;
   selectedMeal: MealType;
   entries: FeedbackEntry[];
+  allEntries?: FeedbackEntry[];
+  loading?: boolean;
+  error?: string | null;
   onUpvote: (id: string) => void;
 }
 
@@ -16,15 +19,24 @@ export const FeedbackFeed: React.FC<FeedbackFeedProps> = ({
   selectedDay,
   selectedMeal,
   entries,
+  allEntries,
+  loading = false,
+  error = null,
   onUpvote
 }) => {
   const [feedScope, setFeedScope] = useState<'current' | 'all'>('current');
   const [ratingFilter, setRatingFilter] = useState<'all' | 'low' | 'high'>('all');
 
-  const currentLabel =
-    mode === 'mess'
-      ? `${MENU[selectedDay].label} ${MEAL_META[selectedMeal].label}`
-      : 'Canteen';
+  // Dynamic review stats calculated from live Firestore entries
+  const statsPool = allEntries ?? entries;
+  const feedSummary = useMemo(() => {
+    const count = statsPool.length;
+    const avg =
+      count > 0
+        ? (statsPool.reduce((sum, e) => sum + e.rating, 0) / count).toFixed(1)
+        : null;
+    return { count, avg };
+  }, [statsPool]);
 
   // Filter entries based on scope and rating
   const scopedEntries = entries.filter((entry) => {
@@ -157,16 +169,52 @@ export const FeedbackFeed: React.FC<FeedbackFeedProps> = ({
         </div>
       </div>
 
+      {/* Dynamic Reviews Summary */}
+      <div className="grid grid-cols-2 gap-2">
+        <div className="bg-[#EDEEE8] border border-[#C9CDC5] rounded-xl p-2.5 flex items-center justify-between">
+          <span className="font-mono-plex text-[10px] uppercase font-bold text-[#585B52]">
+            Avg Rating
+          </span>
+          <span className="font-mono-plex font-black text-sm text-[#1E2B22] inline-flex items-center gap-1">
+            <Star className="w-3.5 h-3.5 text-[#E8A93A] fill-[#E8A93A]" />
+            <span>{feedSummary.avg ?? '—'}</span>
+          </span>
+        </div>
+        <div className="bg-[#EDEEE8] border border-[#C9CDC5] rounded-xl p-2.5 flex items-center justify-between">
+          <span className="font-mono-plex text-[10px] uppercase font-bold text-[#585B52]">
+            Total
+          </span>
+          <span className="font-mono-plex font-black text-sm text-[#3B5E38]">
+            {feedSummary.count} Review{feedSummary.count === 1 ? '' : 's'}
+          </span>
+        </div>
+      </div>
+
       {/* Feed List Items */}
       <div className="divide-y-2 divide-dashed divide-[#1E2B22]/10 max-h-[480px] overflow-y-auto pr-1">
-        {filteredEntries.length === 0 ? (
+        {loading ? (
+          <div className="text-center py-8 space-y-2">
+            <Loader2 className="w-6 h-6 text-[#41573F] animate-spin mx-auto" />
+            <p className="font-mono-plex text-xs font-bold text-[#585B52] uppercase tracking-wider">
+              Loading reviews…
+            </p>
+          </div>
+        ) : error ? (
+          <div className="bg-[#F6E1E1] border-2 border-[#B5484D] rounded-xl p-4 text-center space-y-1.5">
+            <AlertCircle className="w-6 h-6 text-[#7E2F32] mx-auto" />
+            <p className="font-mono-plex text-xs font-bold text-[#7E2F32] uppercase">
+              Unable to load reviews
+            </p>
+            <p className="text-xs text-[#7E2F32]/90 break-words">{error}</p>
+          </div>
+        ) : filteredEntries.length === 0 ? (
           <div className="text-center py-8">
             <MessageSquare className="w-8 h-8 text-[#C9CDC5] mx-auto mb-2" />
             <p className="font-mono-plex text-xs font-bold text-[#1E2B22] uppercase tracking-wider">
-              No ratings for today yet
+              No reviews yet
             </p>
             <p className="text-xs text-[#585B52] mt-1 max-w-xs mx-auto">
-              Student ratings refresh every 24 hours. Be the first to drop today&apos;s feedback!
+              Be the first to share feedback for this meal!
             </p>
           </div>
         ) : (
@@ -178,10 +226,12 @@ export const FeedbackFeed: React.FC<FeedbackFeedProps> = ({
 
             return (
               <div key={entry.id} className="py-3.5 first:pt-0 last:pb-0">
-                <div className="flex justify-between items-center mb-1.5">
-                  <span className="font-bold text-xs uppercase tracking-wide text-[#1E2B22] font-mono-plex">
-                    {feedScope === 'all' ? entryMealLabel : MEAL_META[entry.meal || 'lunch']?.label || 'Review'} • {formatTime(entry.ts, entry.date)}
-                  </span>
+                <div className="flex justify-between items-center gap-2 mb-1.5">
+                  <div className="min-w-0">
+                    <span className="font-bold text-xs uppercase tracking-wide text-[#1E2B22] font-mono-plex block truncate">
+                      {feedScope === 'all' ? entryMealLabel : MEAL_META[entry.meal || 'lunch']?.label || 'Review'} • {formatTime(entry.ts, entry.date)}
+                    </span>
+                  </div>
                   {getRatingBadge(entry.rating)}
                 </div>
 
