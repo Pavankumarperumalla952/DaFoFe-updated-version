@@ -27,6 +27,7 @@ body {
   font-family: 'Inter', sans-serif;
   background-color: #F4F1E6;
   color: #20241F;
+  overflow-x: hidden;
 }
 
 .font-oswald {
@@ -53,3 +54,197 @@ body {
   box-shadow: 3px 3px 0px 0px rgba(30, 43, 34, 1);
 }
 
+@keyframes spin-slow {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.animate-spin-slow {
+  animation: spin-slow 8s linear infinite;
+}
+
+@keyframes marquee-scroll {
+  0% {
+    transform: translateX(0%);
+  }
+  100% {
+    transform: translateX(-50%);
+  }
+}
+
+.animate-marquee {
+  display: flex;
+  width: max-content;
+  animation: marquee-scroll 16s linear infinite;
+}
+
+.animate-marquee:hover {
+  animation-play-state: paused;
+}
+
+@keyframes shimmer-sweep {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(200%);
+  }
+}
+
+.animate-shimmer {
+  position: relative;
+  overflow: hidden;
+}
+
+.animate-shimmer::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(255, 255, 255, 0.38) 50%,
+    transparent 100%
+  );
+  transform: translateX(-100%);
+  animation: shimmer-sweep 2.4s ease-in-out infinite;
+}
+
+@keyframes float-y {
+  0%, 100% {
+    transform: translateY(0px) rotate(0deg);
+  }
+  50% {
+    transform: translateY(-14px) rotate(8deg);
+  }
+}
+
+.animate-float-slow {
+  animation: float-y 4.8s ease-in-out infinite;
+}
+
+.animate-float-delayed {
+  animation: float-y 6s ease-in-out 0.9s infinite;
+}
+
+@keyframes drift-diagonal {
+  0%, 100% {
+    transform: translate(0px, 0px) rotate(0deg);
+  }
+  33% {
+    transform: translate(18px, -16px) rotate(12deg);
+  }
+  66% {
+    transform: translate(-12px, 14px) rotate(-10deg);
+  }
+}
+
+.animate-drift {
+  animation: drift-diagonal 11s ease-in-out infinite;
+}
+
+.animate-drift-reverse {
+  animation: drift-diagonal 13s ease-in-out infinite reverse;
+}
+
+@keyframes stripe-flow {
+  0% {
+    background-position: 0 0;
+  }
+  100% {
+    background-position: 28px 0;
+  }
+}
+
+.animate-stripes {
+  background-image: repeating-linear-gradient(
+    -45deg,
+    rgba(255, 255, 255, 0.22) 0,
+    rgba(255, 255, 255, 0.22) 6px,
+    transparent 6px,
+    transparent 14px
+  );
+  background-size: 28px 28px;
+  animation: stripe-flow 1.2s linear infinite;
+}
+
+@keyframes dot-grid-pan {
+  0% {
+    background-position: 0 0;
+  }
+  100% {
+    background-position: 24px 24px;
+  }
+}
+
+.hero-animated-grid {
+  background-image: radial-gradient(rgba(232, 169, 58, 0.16) 1.4px, transparent 1.4px);
+  background-size: 24px 24px;
+  animation: dot-grid-pan 6s linear infinite;
+}
+
+@keyframes equalizer-bounce {
+  0%, 100% {
+    transform: scaleY(0.35);
+  }
+  50% {
+    transform: scaleY(1);
+  }
+}
+
+.eq-bar-1 {
+  animation: equalizer-bounce 0.85s ease-in-out infinite;
+}
+
+.eq-bar-2 {
+  animation: equalizer-bounce 0.85s ease-in-out 0.2s infinite;
+}
+
+.eq-bar-3 {
+  animation: equalizer-bounce 0.85s ease-in-out 0.4s infinite;
+}
+
+@keyframes star-invite-wave {
+  0%, 60%, 100% {
+    transform: translateY(0px) scale(1);
+  }
+  20% {
+    transform: translateY(-6px) scale(1.12);
+  }
+}
+
+.animate-star-invite {
+  animation: star-invite-wave 2.6s ease-in-out infinite;
+}
+
+@keyframes cta-pulse-shadow {
+  0%, 100% {
+    box-shadow: 4px 4px 0px 0px rgba(232, 169, 58, 1);
+  }
+  50% {
+    box-shadow: 7px 7px 0px 0px rgba(232, 169, 58, 0.85);
+  }
+}
+
+.animate-cta-pulse {
+  animation: cta-pulse-shadow 2.2s ease-in-out infinite;
+}
+
+@keyframes grid-paper-shift {
+  0% {
+    background-position: 0 0;
+  }
+  100% {
+    background-position: 40px 40px;
+  }
+}
+
+.paper-animated-dots {
+  background-image: radial-gradient(rgba(30, 43, 34, 0.08) 1px, transparent 1px);
+  background-size: 40px 40px;
+  animation: grid-paper-shift 14s linear infinite;
+}

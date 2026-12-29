@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
+import { MotionConfig, motion, AnimatePresence, useScroll, useSpring } from 'motion/react';
 import { CategoryMode, DayKey, FeedbackEntry, MealType, UserMealReview } from './types';
 import {
   getCurrentMealTime,
@@ -16,6 +17,12 @@ import { FeedbackTicket, SubmitResult } from './components/FeedbackTicket';
 import { FeedbackFeed } from './components/FeedbackFeed';
 import { TrendSection } from './components/TrendSection';
 import { HostelInfoModal } from './components/HostelInfoModal';
+import {
+  CursorAndClickFX,
+  ParallaxBackgroundShapes,
+  InteractiveTiltCard,
+  FloatingScrollTop
+} from './components/MotionEffects';
 import { Info, HelpCircle } from 'lucide-react';
 import {
   subscribeToFeedbacks,
@@ -57,6 +64,14 @@ export default function App() {
   >({});
 
   const [isInfoOpen, setIsInfoOpen] = useState(false);
+
+  // Smooth spring scroll progress bar
+  const { scrollYProgress } = useScroll();
+  const smoothScroll = useSpring(scrollYProgress, {
+    stiffness: 260,
+    damping: 30,
+    restDelta: 0.001
+  });
 
   // 24-Hour Timer & Automatic Daily Refresh
   useEffect(() => {
@@ -260,131 +275,206 @@ export default function App() {
   };
 
   return (
-    <div className="min-h-screen bg-[#F4F1E6] text-[#20241F] flex flex-col font-sans">
-      {/* Header Bar + Hero */}
-      <Header
-        currentMeal={getCurrentMealTime()}
-        todayKey={getTodayKey()}
-        onQuickJumpToNow={handleQuickJumpToNow}
-        mode={mode}
-        selectedDay={selectedDay}
-        selectedMeal={selectedMeal}
-        timeUntilRefresh={timeUntilDailyRefresh}
-      />
+    <MotionConfig reducedMotion="user">
+      <div className="min-h-screen bg-[#F4F1E6] paper-animated-dots text-[#20241F] flex flex-col font-sans relative overflow-x-clip">
+        {/* Scroll-linked parallax geometric background shapes */}
+        <ParallaxBackgroundShapes />
 
-      {/* Main Dashboard Workspace */}
-      <main className="flex-1 max-w-7xl w-full mx-auto p-4 sm:p-6 lg:p-8">
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8">
-          {/* Left Column: Category Switcher & Weekly Schedule */}
-          <div className="lg:col-span-3 space-y-5">
-            <div className="space-y-1">
-              <span className="font-mono-plex text-[10px] sm:text-xs uppercase font-bold text-[#585B52] tracking-wider">
-                Category
-              </span>
-              <CategoryToggle mode={mode} onModeChange={setMode} />
-            </div>
+        {/* Interactive cursor spotlight & expanding click ripples */}
+        <CursorAndClickFX />
 
-            {mode === 'mess' && (
-              <div id="messScheduleSection">
-                <DaySelector
-                  selectedDay={selectedDay}
-                  todayKey={getTodayKey()}
-                  onSelectDay={setSelectedDay}
-                  allEntries={dailyEntries}
-                />
+        {/* Top Spring Scroll Progress Bar */}
+        <motion.div
+          style={{ scaleX: smoothScroll, transformOrigin: '0% 50%' }}
+          className="fixed top-0 left-0 right-0 h-1.5 bg-[#E8A93A] animate-shimmer z-50 pointer-events-none"
+        />
+
+        {/* Header Bar + Hero */}
+        <div className="relative z-10">
+          <Header
+            currentMeal={getCurrentMealTime()}
+            todayKey={getTodayKey()}
+            onQuickJumpToNow={handleQuickJumpToNow}
+            mode={mode}
+            selectedDay={selectedDay}
+            selectedMeal={selectedMeal}
+            timeUntilRefresh={timeUntilDailyRefresh}
+          />
+        </div>
+
+        {/* Main Dashboard Workspace */}
+        <main className="relative z-10 flex-1 max-w-7xl w-full mx-auto p-4 sm:p-6 lg:p-8">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8">
+            {/* Left Column: Category Switcher & Weekly Schedule */}
+            <motion.div
+              initial={{ opacity: 0, x: -24, y: 12 }}
+              animate={{ opacity: 1, x: 0, y: 0 }}
+              transition={{ type: 'spring', stiffness: 250, damping: 24, delay: 0.1 }}
+              className="lg:col-span-3 space-y-5"
+            >
+              <div className="space-y-1">
+                <span className="font-mono-plex text-[10px] sm:text-xs uppercase font-bold text-[#585B52] tracking-wider">
+                  Category
+                </span>
+                <CategoryToggle mode={mode} onModeChange={setMode} />
               </div>
-            )}
 
-            <div className="hidden lg:block bg-white border-2 border-[#1E2B22] p-4 rounded-xl shadow-[4px_4px_0px_0px_rgba(30,43,34,1)]">
-              <div className="flex items-center gap-1.5 text-xs font-bold text-[#1E2B22] uppercase font-oswald mb-1">
-                <HelpCircle className="w-3.5 h-3.5 text-[#E8A93A]" />
-                <span>Mess Committee Notice</span>
-              </div>
-              <p className="text-xs text-[#585B52] leading-relaxed mb-3">
-                Anonymous student feedback is compiled every Monday morning for menu revisions.
-              </p>
-              <button
-                type="button"
-                onClick={() => setIsInfoOpen(true)}
-                className="w-full bg-[#EDEEE8] hover:bg-[#D9DBD1] border border-[#C9CDC5] text-[#1E2B22] font-mono-plex text-[11px] font-bold py-1.5 px-2 rounded cursor-pointer transition-colors"
+              <AnimatePresence initial={false}>
+                {mode === 'mess' && (
+                  <motion.div
+                    key="schedule-section"
+                    id="messScheduleSection"
+                    initial={{ opacity: 0, y: -12 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0, y: -12 }}
+                    transition={{ type: 'spring', stiffness: 320, damping: 26 }}
+                  >
+                    <DaySelector
+                      selectedDay={selectedDay}
+                      todayKey={getTodayKey()}
+                      onSelectDay={setSelectedDay}
+                      allEntries={dailyEntries}
+                    />
+                  </motion.div>
+                )}
+              </AnimatePresence>
+
+              <motion.div
+                whileHover={{ y: -3, boxShadow: '6px 6px 0px 0px rgba(30,43,34,1)' }}
+                transition={{ type: 'spring', stiffness: 400, damping: 26 }}
+                className="hidden lg:block bg-white border-2 border-[#1E2B22] p-4 rounded-xl shadow-[4px_4px_0px_0px_rgba(30,43,34,1)]"
               >
-                View Meal Timings & Rules
-              </button>
-            </div>
-          </div>
+                <div className="flex items-center gap-1.5 text-xs font-bold text-[#1E2B22] uppercase font-oswald mb-1">
+                  <HelpCircle className="w-3.5 h-3.5 text-[#E8A93A]" />
+                  <span>Mess Committee Notice</span>
+                </div>
+                <p className="text-xs text-[#585B52] leading-relaxed mb-3">
+                  Anonymous student feedback is compiled every Monday morning for menu revisions.
+                </p>
+                <motion.button
+                  type="button"
+                  whileHover={{ y: -1, scale: 1.02 }}
+                  whileTap={{ scale: 0.96 }}
+                  onClick={() => setIsInfoOpen(true)}
+                  className="w-full bg-[#EDEEE8] hover:bg-[#D9DBD1] border border-[#C9CDC5] text-[#1E2B22] font-mono-plex text-[11px] font-bold py-1.5 px-2 rounded cursor-pointer transition-colors"
+                >
+                  View Meal Timings & Rules
+                </motion.button>
+              </motion.div>
+            </motion.div>
 
-          {/* Center Column: Meal Tracker, Menu Items & Feedback Ticket */}
-          <div className="lg:col-span-5 space-y-5">
-            {mode === 'mess' && (
-              <MealReviewTracker
-                reviewedMeals={todayReviews}
-                selectedMeal={selectedMeal}
-                onSelectMeal={setSelectedMeal}
-              />
-            )}
+            {/* Center Column: Meal Tracker, Menu Items & Feedback Ticket */}
+            <motion.div
+              initial={{ opacity: 0, y: 28 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ type: 'spring', stiffness: 240, damping: 24, delay: 0.18 }}
+              className="lg:col-span-5 space-y-5"
+            >
+              <AnimatePresence initial={false}>
+                {mode === 'mess' && (
+                  <motion.div
+                    key="meal-tracker"
+                    initial={{ opacity: 0, y: -12 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0, y: -12 }}
+                    transition={{ type: 'spring', stiffness: 320, damping: 26 }}
+                  >
+                    <MealReviewTracker
+                      reviewedMeals={todayReviews}
+                      selectedMeal={selectedMeal}
+                      onSelectMeal={setSelectedMeal}
+                    />
+                  </motion.div>
+                )}
+              </AnimatePresence>
 
-            <div className="bg-white border-2 border-[#1E2B22] p-4 sm:p-5 rounded-2xl shadow-[4px_4px_0px_0px_rgba(30,43,34,1)]">
-              <ItemCard
+              <InteractiveTiltCard intensity={3}>
+                <motion.div
+                  whileHover={{ y: -2, boxShadow: '6px 6px 0px 0px rgba(30,43,34,1)' }}
+                  transition={{ type: 'spring', stiffness: 400, damping: 28 }}
+                  className="bg-white border-2 border-[#1E2B22] p-4 sm:p-5 rounded-2xl shadow-[4px_4px_0px_0px_rgba(30,43,34,1)]"
+                >
+                  <ItemCard
+                    mode={mode}
+                    selectedDay={selectedDay}
+                    selectedMeal={selectedMeal}
+                  />
+                </motion.div>
+              </InteractiveTiltCard>
+
+              <FeedbackTicket
                 mode={mode}
                 selectedDay={selectedDay}
+                todayKey={getTodayKey()}
                 selectedMeal={selectedMeal}
+                onSubmit={handleNewEntry}
+                existingReview={existingReviewForSelectedMeal}
+                onSelectMeal={setSelectedMeal}
+                onSelectDay={setSelectedDay}
+                nextPendingMeal={nextPendingMeal}
               />
+            </motion.div>
+
+            {/* Right Column: Live Community Pulse & 7-Day Trend */}
+            <motion.div
+              initial={{ opacity: 0, x: 24, y: 12 }}
+              animate={{ opacity: 1, x: 0, y: 0 }}
+              transition={{ type: 'spring', stiffness: 250, damping: 24, delay: 0.26 }}
+              className="lg:col-span-4 space-y-6"
+            >
+              <InteractiveTiltCard intensity={2.5}>
+                <FeedbackFeed
+                  mode={mode}
+                  selectedDay={selectedDay}
+                  selectedMeal={selectedMeal}
+                  entries={dailyEntries}
+                  allEntries={entries}
+                  loading={feedLoading}
+                  error={feedError}
+                  onUpvote={handleUpvote}
+                />
+              </InteractiveTiltCard>
+
+              <InteractiveTiltCard intensity={2.5}>
+                <TrendSection entries={entries} />
+              </InteractiveTiltCard>
+            </motion.div>
+          </div>
+        </main>
+
+        {/* Footer */}
+        <motion.footer
+          initial={{ opacity: 0, y: 18 }}
+          whileInView={{ opacity: 1, y: 0 }}
+          viewport={{ once: true, amount: 0.2 }}
+          transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
+          className="relative z-10 border-t-2 border-[#1E2B22]/10 bg-[#EDEEE8]/80 backdrop-blur-[2px] py-6 px-4 text-center mt-auto"
+        >
+          <div className="max-w-5xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-3 text-xs font-mono-plex text-[#585B52]">
+            <div className="flex items-center gap-2">
+              <span className="font-bold text-[#1E2B22]">DaFoFe</span>
+              <span>•</span>
+              <span>Daily Food Feedback</span>
             </div>
 
-            <FeedbackTicket
-              mode={mode}
-              selectedDay={selectedDay}
-              todayKey={getTodayKey()}
-              selectedMeal={selectedMeal}
-              onSubmit={handleNewEntry}
-              existingReview={existingReviewForSelectedMeal}
-              onSelectMeal={setSelectedMeal}
-              onSelectDay={setSelectedDay}
-              nextPendingMeal={nextPendingMeal}
-            />
+            <div className="flex items-center gap-4">
+              <motion.button
+                type="button"
+                whileHover={{ y: -2, scale: 1.04 }}
+                whileTap={{ scale: 0.96 }}
+                onClick={() => setIsInfoOpen(true)}
+                className="inline-flex items-center gap-1.5 text-[#1E2B22] hover:text-[#B87F1E] font-bold underline underline-offset-2 cursor-pointer transition-colors"
+              >
+                <Info className="w-3.5 h-3.5" />
+                <span>Mess Timings & Guidelines</span>
+              </motion.button>
+            </div>
           </div>
+        </motion.footer>
 
-          {/* Right Column: Live Community Pulse & 7-Day Trend */}
-          <div className="lg:col-span-4 space-y-6">
-            <FeedbackFeed
-              mode={mode}
-              selectedDay={selectedDay}
-              selectedMeal={selectedMeal}
-              entries={dailyEntries}
-              allEntries={entries}
-              loading={feedLoading}
-              error={feedError}
-              onUpvote={handleUpvote}
-            />
-
-            <TrendSection entries={entries} />
-          </div>
-        </div>
-      </main>
-
-      {/* Footer */}
-      <footer className="border-t-2 border-[#1E2B22]/10 bg-[#EDEEE8]/60 py-6 px-4 text-center mt-auto">
-        <div className="max-w-5xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-3 text-xs font-mono-plex text-[#585B52]">
-          <div className="flex items-center gap-2">
-            <span className="font-bold text-[#1E2B22]">DaFoFe</span>
-            <span>•</span>
-            <span>Daily Food Feedback</span>
-          </div>
-
-          <div className="flex items-center gap-4">
-            <button
-              type="button"
-              onClick={() => setIsInfoOpen(true)}
-              className="inline-flex items-center gap-1.5 text-[#1E2B22] hover:text-[#B87F1E] font-bold underline underline-offset-2 cursor-pointer transition-colors"
-            >
-              <Info className="w-3.5 h-3.5" />
-              <span>Mess Timings & Guidelines</span>
-            </button>
-          </div>
-        </div>
-      </footer>
-
-      <HostelInfoModal isOpen={isInfoOpen} onClose={() => setIsInfoOpen(false)} />
-    </div>
+        <HostelInfoModal isOpen={isInfoOpen} onClose={() => setIsInfoOpen(false)} />
+        <FloatingScrollTop />
+      </div>
+    </MotionConfig>
   );
 }

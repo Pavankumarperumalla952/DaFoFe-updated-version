@@ -1,4 +1,5 @@
 import React from 'react';
+import { motion } from 'motion/react';
 import { FeedbackEntry } from '../types';
 import { TrendingUp } from 'lucide-react';
 
@@ -41,14 +42,24 @@ export const TrendSection: React.FC<TrendSectionProps> = ({ entries }) => {
   const topIssue = Object.entries(reasonCount).sort((a, b) => b[1] - a[1])[0];
 
   return (
-    <div className="bg-white border-2 border-[#1E2B22] p-5 sm:p-6 rounded-2xl shadow-[6px_6px_0px_0px_rgba(30,43,34,1)] space-y-4">
+    <motion.div
+      whileHover={{ y: -2, boxShadow: '8px 8px 0px 0px rgba(30,43,34,1)' }}
+      transition={{ type: 'spring', stiffness: 400, damping: 28 }}
+      className="bg-white border-2 border-[#1E2B22] p-5 sm:p-6 rounded-2xl shadow-[6px_6px_0px_0px_rgba(30,43,34,1)] space-y-4"
+    >
       <div className="flex items-center justify-between pb-3 border-b-2 border-[#1E2B22]/10">
         <div>
           <span className="font-mono-plex text-[10px] uppercase font-bold tracking-widest text-[#585B52] block">
             Quality Trend
           </span>
           <h2 className="font-oswald font-bold text-base sm:text-lg uppercase text-[#1E2B22] flex items-center gap-1.5">
-            <TrendingUp className="w-4 h-4 text-[#41573F]" />
+            <motion.span
+              animate={{ y: [0, -3, 0] }}
+              transition={{ duration: 2.2, repeat: Infinity, ease: 'easeInOut' }}
+              className="inline-flex"
+            >
+              <TrendingUp className="w-4 h-4 text-[#41573F]" />
+            </motion.span>
             <span>7-Day Rating Trend</span>
           </h2>
         </div>
@@ -64,43 +75,63 @@ export const TrendSection: React.FC<TrendSectionProps> = ({ entries }) => {
 
       {/* Summary Stat Cards */}
       <div className="grid grid-cols-3 gap-2">
-        <div className="bg-[#EDEEE8] border border-[#C9CDC5] rounded-xl p-2.5 text-center">
-          <p className="font-mono-plex text-[10px] uppercase tracking-wider text-[#585B52] font-bold mb-0.5">
-            Avg Score
-          </p>
-          <p className="font-mono-plex font-black text-base sm:text-lg text-[#1E2B22] flex items-center justify-center gap-0.5">
-            <span>{overallAvg}</span>
-            {overallAvg !== '—' && <span className="text-[#E8A93A]">★</span>}
-          </p>
-        </div>
-
-        <div className="bg-[#EDEEE8] border border-[#C9CDC5] rounded-xl p-2.5 text-center">
-          <p className="font-mono-plex text-[10px] uppercase tracking-wider text-[#585B52] font-bold mb-0.5">
-            Total Reviews
-          </p>
-          <p className="font-mono-plex font-black text-base sm:text-lg text-[#1E2B22]">
-            {last7DaysEntries.length}
-          </p>
-        </div>
-
-        <div className="bg-[#EDEEE8] border border-[#C9CDC5] rounded-xl p-2.5 text-center">
-          <p className="font-mono-plex text-[10px] uppercase tracking-wider text-[#585B52] font-bold mb-0.5">
-            Top Flag
-          </p>
-          <p className="font-mono-plex font-bold text-xs text-[#7E2F32] truncate">
-            {topIssue ? topIssue[0] : 'None'}
-          </p>
-        </div>
+        {[
+          {
+            label: 'Avg Score',
+            content: (
+              <p className="font-mono-plex font-black text-base sm:text-lg text-[#1E2B22] flex items-center justify-center gap-0.5">
+                <span>{overallAvg}</span>
+                {overallAvg !== '—' && <span className="text-[#E8A93A]">★</span>}
+              </p>
+            )
+          },
+          {
+            label: 'Total Reviews',
+            content: (
+              <p className="font-mono-plex font-black text-base sm:text-lg text-[#1E2B22]">
+                {last7DaysEntries.length}
+              </p>
+            )
+          },
+          {
+            label: 'Top Flag',
+            content: (
+              <p className="font-mono-plex font-bold text-xs text-[#7E2F32] truncate">
+                {topIssue ? topIssue[0] : 'None'}
+              </p>
+            )
+          }
+        ].map((stat, idx) => (
+          <motion.div
+            key={stat.label}
+            initial={{ opacity: 0, y: 12, scale: 0.92 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            transition={{ delay: 0.1 + idx * 0.06, type: 'spring', stiffness: 360, damping: 22 }}
+            whileHover={{ y: -3, scale: 1.04 }}
+            className="bg-[#EDEEE8] border border-[#C9CDC5] hover:border-[#1E2B22] rounded-xl p-2.5 text-center transition-colors cursor-default"
+          >
+            <p className="font-mono-plex text-[10px] uppercase tracking-wider text-[#585B52] font-bold mb-0.5">
+              {stat.label}
+            </p>
+            {stat.content}
+          </motion.div>
+        ))}
       </div>
 
       {/* Trend Bars */}
       <div className="space-y-2 pt-1">
-        {days.map(({ dateKey, label }) => {
+        {days.map(({ dateKey, label }, idx) => {
           const dayEntries = entries.filter((e) => e.date === dateKey);
 
           if (!dayEntries.length) {
             return (
-              <div key={dateKey} className="flex items-center gap-2.5 py-1">
+              <motion.div
+                key={dateKey}
+                initial={{ opacity: 0, x: -10 }}
+                animate={{ opacity: 1, x: 0 }}
+                transition={{ delay: idx * 0.04, duration: 0.3 }}
+                className="flex items-center gap-2.5 py-1"
+              >
                 <span className="font-mono-plex text-xs text-[#585B52] w-14 flex-shrink-0 font-medium">
                   {label}
                 </span>
@@ -108,7 +139,7 @@ export const TrendSection: React.FC<TrendSectionProps> = ({ entries }) => {
                 <span className="font-mono-plex text-xs text-[#585B52] w-7 text-right">
                   —
                 </span>
-              </div>
+              </motion.div>
             );
           }
 
@@ -124,24 +155,33 @@ export const TrendSection: React.FC<TrendSectionProps> = ({ entries }) => {
               : 'bg-[#E8A93A]';
 
           return (
-            <div key={dateKey} className="flex items-center gap-2.5 py-1">
+            <motion.div
+              key={dateKey}
+              initial={{ opacity: 0, x: -10 }}
+              animate={{ opacity: 1, x: 0 }}
+              transition={{ delay: idx * 0.04, duration: 0.3 }}
+              whileHover={{ x: 2 }}
+              className="flex items-center gap-2.5 py-1"
+            >
               <span className="font-mono-plex text-xs text-[#20241F] font-bold w-14 flex-shrink-0">
                 {label}
               </span>
-              <div className="flex-1 h-2 bg-[#EDEEE8] rounded-full overflow-hidden border border-[#D9DBD1]">
-                <div
-                  className={`h-full rounded-full transition-all duration-500 ${barColorClass}`}
-                  style={{ width: `${pct}%` }}
+              <div className="flex-1 h-2.5 bg-[#EDEEE8] rounded-full overflow-hidden border border-[#D9DBD1]">
+                <motion.div
+                  initial={{ scaleX: 0 }}
+                  animate={{ scaleX: 1 }}
+                  transition={{ delay: 0.1 + idx * 0.06, type: 'spring', stiffness: 130, damping: 18 }}
+                  style={{ width: `${pct}%`, transformOrigin: 'left' }}
+                  className={`h-full rounded-full animate-stripes animate-shimmer ${barColorClass}`}
                 />
               </div>
               <span className="font-mono-plex text-xs font-black text-[#1E2B22] w-7 text-right">
                 {avg.toFixed(1)}
               </span>
-            </div>
+            </motion.div>
           );
         })}
       </div>
-    </div>
+    </motion.div>
   );
 };
-
