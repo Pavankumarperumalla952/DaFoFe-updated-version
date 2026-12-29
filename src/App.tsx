@@ -17,16 +17,12 @@ import { FeedbackTicket } from './components/FeedbackTicket';
 import { FeedbackFeed } from './components/FeedbackFeed';
 import { TrendSection } from './components/TrendSection';
 import { HostelInfoModal } from './components/HostelInfoModal';
-import { AdminLoginModal } from './components/AdminLoginModal';
-import { AdminDashboard } from './components/AdminDashboard';
 import { Info, HelpCircle } from 'lucide-react';
 import {
   subscribeToFeedbacks,
   addFeedbackToFirestore,
   incrementFeedbackUpvote,
-  subscribeToAuthState,
   resetRatingSystemToDay1,
-  AdminAuthState,
   getPersistentStudentId,
   getLocalReviewedMeals,
   saveLocalReviewedMeal
@@ -48,13 +44,6 @@ export default function App() {
   );
 
   const [isInfoOpen, setIsInfoOpen] = useState(false);
-  const [isAdminLoginOpen, setIsAdminLoginOpen] = useState(false);
-  const [viewMode, setViewMode] = useState<'student' | 'admin'>('student');
-  const [authState, setAuthState] = useState<AdminAuthState>({
-    user: null,
-    isAdmin: false,
-    loading: true
-  });
 
   // Multi-tab synchronization for reviewed meals
   useEffect(() => {
@@ -66,18 +55,6 @@ export default function App() {
     window.addEventListener('storage', handleStorageChange);
     return () => window.removeEventListener('storage', handleStorageChange);
   }, []);
-
-  // Track Firebase Auth state & Admin privileges
-  useEffect(() => {
-    const unsubscribeAuth = subscribeToAuthState((state) => {
-      setAuthState(state);
-      if (!state.isAdmin && viewMode === 'admin') {
-        setViewMode('student');
-      }
-    });
-
-    return () => unsubscribeAuth();
-  }, [viewMode]);
 
   // 24-Hour Timer & Automatic Daily Refresh
   // When a new day starts (00:00:00 midnight), the date string shifts, automatically resetting the student panel
@@ -186,14 +163,6 @@ export default function App() {
     setSelectedMeal(getCurrentMealTime());
   };
 
-  const handleOpenAdminPortal = () => {
-    if (authState.isAdmin) {
-      setViewMode('admin');
-    } else {
-      setIsAdminLoginOpen(true);
-    }
-  };
-
   const handleNewEntry = async (
     entryData: Omit<FeedbackEntry, 'id' | 'ts' | 'date'>
   ): Promise<boolean> => {
@@ -277,16 +246,6 @@ export default function App() {
     }
   };
 
-  // If in Admin view mode and authenticated as Admin, show Admin Dashboard
-  if (viewMode === 'admin' && authState.isAdmin) {
-    return (
-      <AdminDashboard
-        authState={authState}
-        onExitToStudentView={() => setViewMode('student')}
-      />
-    );
-  }
-
   return (
     <div className="min-h-screen bg-[#F4F1E6] text-[#20241F] flex flex-col font-sans">
       {/* Header Bar + Hero */}
@@ -297,8 +256,6 @@ export default function App() {
         mode={mode}
         selectedDay={selectedDay}
         selectedMeal={selectedMeal}
-        isAdmin={authState.isAdmin}
-        onOpenAdminPortal={handleOpenAdminPortal}
         timeUntilRefresh={timeUntilDailyRefresh}
       />
 
@@ -422,15 +379,6 @@ export default function App() {
         isOpen={isInfoOpen}
         onClose={() => setIsInfoOpen(false)}
         onResetData={handleResetData}
-      />
-
-      {/* Admin Login Modal */}
-      <AdminLoginModal
-        isOpen={isAdminLoginOpen}
-        onClose={() => setIsAdminLoginOpen(false)}
-        onLoginSuccess={() => {
-          setViewMode('admin');
-        }}
       />
     </div>
   );

@@ -1,5 +1,5 @@
 import React from 'react';
-import { Clock, ShieldCheck, Lock, RefreshCw } from 'lucide-react';
+import { Clock, RefreshCw } from 'lucide-react';
 import { CategoryMode, DayKey, MealType } from '../types';
 import { MEAL_META, MENU } from '../data/menuData';
 
@@ -10,8 +10,6 @@ interface HeaderProps {
   mode: CategoryMode;
   selectedDay: DayKey;
   selectedMeal: MealType;
-  isAdmin: boolean;
-  onOpenAdminPortal: () => void;
   timeUntilRefresh?: string;
 }
 
@@ -22,8 +20,6 @@ export const Header: React.FC<HeaderProps> = ({
   mode,
   selectedDay,
   selectedMeal,
-  isAdmin,
-  onOpenAdminPortal,
   timeUntilRefresh = ''
 }) => {
   const isNowSelected = mode === 'mess' && selectedDay === todayKey && selectedMeal === currentMeal;
@@ -80,29 +76,6 @@ export const Header: React.FC<HeaderProps> = ({
               Anonymous
             </span>
           </div>
-
-          <button
-            onClick={onOpenAdminPortal}
-            type="button"
-            className={`flex items-center gap-1.5 px-3 py-1.5 rounded text-xs font-oswald font-bold uppercase tracking-wider cursor-pointer transition-all active:scale-95 ${
-              isAdmin
-                ? 'bg-[#5C8A56] hover:bg-[#4E7748] text-white shadow-xs'
-                : 'bg-[#E8A93A] hover:bg-[#D99A2D] text-[#1E2B22] shadow-[2px_2px_0px_0px_rgba(30,43,34,0.4)]'
-            }`}
-            title={isAdmin ? 'Open Admin Feedback Dashboard' : 'Admin Login for Mess Committee & Wardens'}
-          >
-            {isAdmin ? (
-              <>
-                <ShieldCheck className="w-3.5 h-3.5 stroke-[2.5]" />
-                <span>Admin Console</span>
-              </>
-            ) : (
-              <>
-                <Lock className="w-3.5 h-3.5 stroke-[2.5]" />
-                <span>Admin Login</span>
-              </>
-            )}
-          </button>
         </div>
       </header>
 
@@ -125,7 +98,7 @@ export const Header: React.FC<HeaderProps> = ({
           </div>
           <div className="max-w-md space-y-1.5">
             <p className="text-xs sm:text-sm text-[#C9CDC5] leading-relaxed font-sans">
-              Student ratings refresh fresh every 24 hours at midnight so scores always reflect today&apos;s food. Cumulative data is archived in the Admin Console.
+              Student ratings refresh fresh every 24 hours at midnight so scores always reflect today&apos;s food.
             </p>
             {timeUntilRefresh && (
               <p className="text-[11px] font-mono-plex text-[#E8A93A] font-bold flex items-center gap-1.5">
